@@ -1,9 +1,9 @@
 {
-  "policy_version": "0.1.0-DRAFT",
+  "policy_version": "0.2.0-DRAFT",
   "ssdf_version": "1.1",
   "nist_80053_version": "Rev.5 (incl. 5.2.0)",
-  "mapping_path": "compliance/ssdf-80053-mapping-v0.1.yaml",
-  "checklist_path": "compliance/ssdf-42-task-checklist-v0.1.yaml",
+  "mapping_path": ".github/workflows/ssdf/ssdf-80053-mapping-v0.1.yaml",
+  "checklist_path": ".github/workflows/ssdf/ssdf-42-task-checklist-v0.1.yaml",
   "required_task_count": 42,
   "required_workflows": [
     ".github/workflows/ci.yml",
@@ -19,11 +19,25 @@
   "checkout_mode": "native-git",
   "default_decision": "DENY",
   "initial_implementation_status": "NOT_RUN",
-  "scope": ["Git-Sovereign"],
+  "scope": [
+    "Git-Sovereign"
+  ],
   "out_of_scope_repositories": "Remain default-deny until explicitly onboarded.",
   "evidence": {
-    "format": "SCAR-compatible JSON event",
-    "durability": "CI log only until an independently verified SCAR persistence adapter is connected",
+    "format": "SCAR-compatible JSON event; PASS evidence requires repository-relative path and SHA-256",
+    "durability": "CI log only until independently verified SCAR persistence adapter is connected",
     "credentials_allowed": false
-  }
+  },
+  "classification_path": ".github/workflows/ssdf/ssdf-task-classification-v0.1.yaml",
+  "baseline_path": ".github/workflows/ssdf/ssdf-sha-baseline-v0.1.json",
+  "baseline_approval_env": "SSDF_APPROVED_BASELINE_SHA256",
+  "baseline_trust": "Baseline hashes are untrusted observations until OWNER_APPROVED metadata and an external digest pin are verified.",
+  "test_plan_path": ".github/workflows/ssdf/ssdf-test-plan-v0.1.md",
+  "required_policy_artifacts": [
+    ".github/workflows/ssdf/ssdf-80053-mapping-v0.1.yaml",
+    ".github/workflows/ssdf/ssdf-42-task-checklist-v0.1.yaml",
+    ".github/workflows/ssdf/ssdf-task-classification-v0.1.yaml",
+    ".github/workflows/ssdf/ssdf-sha-baseline-v0.1.json",
+    ".github/workflows/ssdf/ssdf-test-plan-v0.1.md"
+  ]
 }

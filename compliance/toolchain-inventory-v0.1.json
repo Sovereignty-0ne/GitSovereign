@@ -1,0 +1,54 @@
+{
+  "schema": "git-sovereign-toolchain-inventory/v1",
+  "version": "0.1.0-DRAFT",
+  "status": "DRAFT_NOT_INDEPENDENTLY_VERIFIED",
+  "scope": "AppelJr/Git-Sovereign",
+  "inventory": [
+    {
+      "name": "Git",
+      "purpose": "Exact-SHA repository checkout and source control",
+      "integration": "Native git commands in GitHub Actions",
+      "evidence": [".github/workflows/ssdf-enforcement.yml"],
+      "verification": "Workflow source reviewed; runner version not pinned"
+    },
+    {
+      "name": "Python 3",
+      "purpose": "SSDF watchdog and unit tests",
+      "integration": "python3 -m py_compile and unittest discovery",
+      "evidence": [".github/workflows/ssdf-enforcement.yml", "scripts/ssdf_watchdog.py", "tests/test_ssdf_watchdog.py"],
+      "verification": "CI syntax and test steps execute; exact interpreter patch version is not pinned"
+    },
+    {
+      "name": "Node.js",
+      "purpose": "Evidence ledger and security tests",
+      "integration": "node --check and node --test",
+      "evidence": [".github/workflows/ssdf-enforcement.yml", "backend/evidence/ledger.js", "tests/evidence-ledger.test.js"],
+      "verification": "CI records runner-provided Node version; exact version is not pinned"
+    },
+    {
+      "name": "Bash",
+      "purpose": "Repository security guard scripts",
+      "integration": "bash -n and direct script execution",
+      "evidence": [".github/workflows/ssdf-enforcement.yml", "scripts/check_no_secrets.sh", "scripts/check_no_rng_in_policy.sh"],
+      "verification": "Syntax and execution checked in CI"
+    },
+    {
+      "name": "GitHub Actions",
+      "purpose": "Hosted CI orchestration",
+      "integration": "Repository workflow definitions",
+      "evidence": [".github/workflows/"],
+      "verification": "Platform-managed service; organization and runner controls require separate review"
+    }
+  ],
+  "known_gaps": [
+    "Hosted runner image is ubuntu-latest and is not immutable",
+    "Python and Node.js patch versions are not pinned in workflow configuration",
+    "Third-party dependency inventory and provenance review are incomplete",
+    "No claim is made that developer endpoints are hardened",
+    "No external tool attestation is included"
+  ],
+  "approval": null,
+  "verified_by": null,
+  "verified_at": null,
+  "note": "Inventory describes declared repository tooling only. It is not a complete supply-chain inventory, independent attestation, or security certification."
+}

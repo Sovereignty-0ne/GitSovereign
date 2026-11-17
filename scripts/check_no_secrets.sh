@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
-# Fails the build if anything that looks like a hardcoded credential is
-# committed. Run in CI before every merge.
-set -euo pipefail
+# Scan tracked source/configuration files for likely hardcoded credentials.
+# Uses git grep so untracked build output and .git internals are not scanned.
+set -Eeuo pipefail
 
-PATTERN='api[_-]?key\s*[:=]\s*["'"'"'][a-zA-Z0-9]|sk-[a-zA-Z0-9]{20,}|secret\s*[:=]\s*["'"'"'][^"'"'"']{8,}|password\s*[:=]\s*["'"'"'][^"'"'"']+'
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || {
+  echo "FAIL: credential scan requires a Git working tree." >&2
+  exit 2
+}
 
-if grep -rniE "$PATTERN" --include="*.js" --include="*.py" --include="*.json" --include="*.yaml" --include="*.yml"
-     --exclude-dir=node_modules --exclude-dir=.git . ; then
-  echo "FAIL: possible hardcoded secret found above." >&2
+PATTERN="api[_-]?key[[:space:]]*[:=][[:space:]]*[\"'][[:alnum:]]|sk-[[:alnum:]]{20,}|secret[[:space:]]*[:=][[:space:]]*[\"'][^\"']{8,}|password[[:space:]]*[:=][[:space:]]*[\"'][^\"']+"
+
+if git grep -I -n -E "${PATTERN}" -- '*.js' '*.cjs' '*.mjs' '*.py' '*.json' '*.yaml' '*.yml'; then
+  echo "FAIL: possible hardcoded credential found above." >&2
   exit 1
+else
+  grep_status=$?
+  if ((grep_status != 1)); then
+    printf 'FAIL: credential scan could not complete (git grep exit %s).\n' "${grep_status}" >&2
+    exit "${grep_status}"
+  fi
 fi
 
-echo "OK: no hardcoded secrets found."
+echo "OK: no hardcoded credential patterns found in tracked source/configuration files."

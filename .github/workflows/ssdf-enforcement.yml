@@ -30,7 +30,8 @@ jobs:
           git init .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch --no-tags --depth=1 origin "${GITHUB_SHA}"
+          [[ -n "${GITHUB_REF:-}" ]] || { echo "MISSING_EVENT_REF" >&2; exit 1; }
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch --no-tags --depth=1 origin "${GITHUB_REF}"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
           echo "CHECKOUT_MODE=native-git"
@@ -56,7 +57,18 @@ jobs:
           node --check backend/evidence/ledger.js
           node --test tests/evidence-ledger.test.js
 
+      - name: Run repository security guard scripts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n scripts/check_no_secrets.sh
+          bash -n scripts/check_no_rng_in_policy.sh
+          bash scripts/check_no_secrets.sh
+          bash scripts/check_no_rng_in_policy.sh
+
       - name: Execute SSDF policy watchdog
+        env:
+          SSDF_APPROVED_BASELINE_SHA256: ${{ vars.SSDF_APPROVED_BASELINE_SHA256 }}
         shell: bash
         run: |
           set -Eeuo pipefail

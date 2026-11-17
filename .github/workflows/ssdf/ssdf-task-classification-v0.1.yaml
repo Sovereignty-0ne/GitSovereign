@@ -76,7 +76,7 @@ tasks:
   - task: PS.2.1
     classification: UNPROVEN
     rationale: "Watchdog computes SHA-256 of all six required workflows and reports them. No published release-integrity hashes for consumers."
-    evidence: ["scripts/ssdf_watchdog.py", "compliance/ssdf-sha-baseline-v0.1.json"]
+    evidence: ["scripts/ssdf_watchdog.py", ".github/workflows/ssdf/ssdf-sha-baseline-v0.1.json"]
   - task: PS.3.1
     classification: NOT_RUN
     rationale: "No release archive process. provenance/ records are preliminary and explicitly not authority-verified."
@@ -138,11 +138,11 @@ tasks:
   - task: PW.8.1
     classification: UNPROVEN
     rationale: "Targeted watchdog and evidence-ledger unit suites now exist and passed in CI; repository-wide executable-code test coverage remains incomplete."
-    evidence: ["tests/evidence-ledger.test.js", "tests/test_ssdf_watchdog.py", "compliance/ssdf-test-plan-v0.1.md"]
+    evidence: ["tests/evidence-ledger.test.js", "tests/test_ssdf_watchdog.py", ".github/workflows/ssdf/ssdf-test-plan-v0.1.md"]
   - task: PW.8.2
     classification: UNPROVEN
     rationale: "A scoped test plan and CI execution record now exist for the watchdog and evidence ledger; the full repository test lifecycle is not yet covered."
-    evidence: ["compliance/ssdf-test-plan-v0.1.md", "tests/evidence-ledger.test.js", "tests/test_ssdf_watchdog.py"]
+    evidence: [".github/workflows/ssdf/ssdf-test-plan-v0.1.md", "tests/evidence-ledger.test.js", "tests/test_ssdf_watchdog.py"]
   - task: PW.9.1
     classification: BLOCKED
     rationale: "No secure-baseline configuration document for the platform."

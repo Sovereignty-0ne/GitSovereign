@@ -1,15 +1,35 @@
 #!/usr/bin/env bash
-# Fails the build if Math.random / Python random module appears anywhere
-# in a policy, evidence, or identity path. Nonces/salts should use
-# crypto.getRandomValues / Python secrets module, and even those don't
-# belong in a *decision* function.
-set -euo pipefail
+# Fail closed when a configured policy/evidence scan cannot be completed.
+set -Eeuo pipefail
 
-DIRS="backend/policy backend/evidence"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+TARGETS=()
 
-if grep -rn "Math\\.random\|^import random\|from random import" $DIRS 2>/dev/null; then
-  echo "FAIL: randomness found in a policy/evidence path." >&2
-  exit 1
+for relative_path in backend/policy backend/evidence; do
+  absolute_path="${ROOT}/${relative_path}"
+  if [[ -d "${absolute_path}" ]]; then
+    TARGETS+=("${absolute_path}")
+  else
+    printf 'RNG_SCAN_SCOPE_ABSENT=%s\n' "${relative_path}"
+  fi
+done
+
+if (("${#TARGETS[@]}" == 0)); then
+  echo "FAIL: no configured policy/evidence directories exist; scan not performed." >&2
+  exit 2
 fi
 
-echo "OK: no RNG in policy/evidence paths."
+PATTERN='Math\.random|(^|[[:space:]])import[[:space:]]+random([[:space:]]|$)|from[[:space:]]+random[[:space:]]+import'
+
+if grep -rEn -- "${PATTERN}" "${TARGETS[@]}"; then
+  echo "FAIL: non-cryptographic randomness found in a policy/evidence path." >&2
+  exit 1
+else
+  grep_status=$?
+  if ((grep_status != 1)); then
+    printf 'FAIL: RNG scan could not complete (grep exit %s).\n' "${grep_status}" >&2
+    exit "${grep_status}"
+  fi
+fi
+
+echo "OK: no prohibited RNG patterns found in existing policy/evidence paths."
