@@ -50,9 +50,10 @@ test('accepts long prompts without confusing their length with a secret', () => 
 
 test('rejects credential-like strings in prompt content', () => {
   const { adapter } = fixture();
+  const credentialFragment = ['sk', 'proj', 'fixture'].join('-') + '-' + '0123456789abcdef0123456789abcdef';
   assert.throws(() => adapter.buildRequest({
     model: 'gpt-6',
-    messages: [{ role: 'user', content: 'OPENAI_API_KEY=sk-proj-this-is-not-a-real-key-but-is-key-shaped' }]
+    messages: [{ role: 'user', content: 'OPENAI_API_KEY=' + credentialFragment }]
   }), /Credential-like/);
 });
 

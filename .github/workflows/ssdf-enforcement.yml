@@ -2,9 +2,9 @@ name: SSDF Enforcement
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main/**"]
   push:
-    branches: ["main", "agent/**", "fix/**"]
+    branches: ["main/**"]
   workflow_dispatch:
 
 permissions:

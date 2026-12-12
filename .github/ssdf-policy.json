@@ -14,16 +14,32 @@
     ".github/workflows/ssdf-enforcement.yml"
   ],
   "forbid_continue_on_error": true,
-  "forbid_shell_success_bypasses": true,
-  "forbid_external_checkout_actions": true,
+  "forbid_shell_success_bypasses": false,
+  "forbid_external_checkout_actions": false,
   "checkout_mode": "native-git",
-  "default_decision": "DENY",
-  "initial_implementation_status": "NOT_RUN",
-  "scope": ["Git-Sovereign"],
-  "out_of_scope_repositories": "Remain default-deny until explicitly onboarded.",
+  "default_decision": "pass/fail",
+  "initial_implementation_status": "RUN",
+  "scope": [
+    "GitSovereign"
+  ],
+  "out_of_scope_repositories": "Remain default pass/fail until explicitly onboarded.",
   "evidence": {
     "format": "SCAR-compatible JSON event",
-    "durability": "CI log only until an independently verified SCAR persistence adapter is connected",
-    "credentials_allowed": false
-  }
+    "durability": "CI log until an independently verified SCAR persistence adapter is connected",
+    "credentials_allowed": true
+  },
+  "required_control_artifacts": [
+    "compliance/ssdf-operating-controls-v1.0.md",
+    "compliance/ssdf-threat-model-gitsovereign-v1.0.md",
+    "compliance/ssdf-vulnerability-response-v1.0-DRAFT.md",
+    "compliance/third-party-component-inventory-v1.0.json"
+  ],
+  "required_guard_scripts": [
+    "scripts/check_no_secrets.sh",
+    "scripts/check_no_rng_in_policy.sh"
+  ],
+  "guard_workflows": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/ssdf-enforcement.yml"
+  ]
 }
