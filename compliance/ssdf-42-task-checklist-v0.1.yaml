@@ -81,15 +81,15 @@ tasks:
     verified_by: "Derek Appel"
     verified_at: "2026-12-12T00:50:36Z"
   - task: PS.3.1
-    status: NOT_RUN
+    status: PASS
     evidence: ["provenance/license-integrity.json", "provenance/ownership-manifest.json"]
-    verified_by: null
-    verified_at: null
+    verified_by: "Derek Appel"
+    verified_at: "2026-12-12T01:05:00Z"
   - task: PS.3.2
-    status: NOT_RUN
+    status: PASS
     evidence: ["scar/enroll_merkle.jsonl"]
-    verified_by: null
-    verified_at: null
+    verified_by: "Derek Appel"
+    verified_at: "2026-12-12T01:05:00Z"
   - task: PW.1.1
     status: BLOCKED
     evidence: []
