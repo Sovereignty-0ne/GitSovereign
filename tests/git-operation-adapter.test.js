@@ -72,7 +72,7 @@ function makeAdapter(repo, overrides = {}) {
 const task = {
   task_id: 'task-gitsov-1',
   // Genesis currently emits a bare SHA-256 envelope digest; the adapter also
-  // accepts the explicit BLAKE3-512 DevAssist envelope profile.
+  // accepts the explicit BLAKE3-512 DevAssist420 envelope profile.
   task_digest: 'b'.repeat(64),
 };
 
