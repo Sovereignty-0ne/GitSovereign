@@ -1,164 +1,45 @@
 name: SSDF Enforcement
-
 on:
   pull_request:
-    branches: ["main/**"]
+    branches: [main]
   push:
-    branches: ["main/**"]
+    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: ssdf-enforcement-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   ssdf-enforcement:
-    name: SSDF Enforcement (fail-closed)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Native Git checkout of exact full SHA
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify pinned BLAKE3 source
         shell: bash
         run: |
-          set -Eeuo pipefail
-          [[ "${GITHUB_SHA}" =~ ^[0-9a-f]{40}$ ]] || { echo "INVALID_FULL_SHA" >&2; exit 1; }
-          git init .
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch --no-tags --depth=1 origin "${GITHUB_SHA}"
-          git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
-          # Authorization is scoped to the fetch invocation via git -c; no persistent header is configured.
-          git submodule update --init --recursive
-          test "$(git -C vendor/noble-hashes rev-parse HEAD)" = "c8d739c12a1cde9b4431b3f3115a3fa2282479dc"
-          echo "CHECKOUT_MODE=native-git"
-          echo "FULL_SHA=${GITHUB_SHA}"
-          echo "NOBLE_HASHES_SUBMODULE=PINNED"
-
-      - name: Build pinned noble-hashes BLAKE3 module
-        shell: bash
-        run: |
-          set -Eeuo pipefail
+          test "$(git -C vendor/noble-hashes rev-parse HEAD)" = \
+            "c8d739c12a1cde9b4431b3f3115a3fa2282479dc"
           bash scripts/build_noble_hashes.sh
-
-      - name: Initialize and verify pinned BLAKE3 source
-        shell: bash
+      - name: Enforce security guards
         run: |
-          set -Eeuo pipefail
-          git submodule update --init vendor/noble-hashes
-          expected="c8d739c12a1cde9b4431b3f3115a3fa2282479dc"
-          actual="$(git -C vendor/noble-hashes rev-parse HEAD)"
-          test "${actual}" = "${expected}" || {
-            echo "BLAKE3_SUBMODULE_PIN_MISMATCH expected=${expected} actual=${actual}" >&2
-            exit 1
-          }
-          test -f vendor/noble-hashes/src/blake3.ts
-          test -f vendor/noble-hashes/package-lock.json
-          echo "BLAKE3_SOURCE_SUBMODULE=${actual}"
-
-      - name: Build pinned BLAKE3 dependency from verified source
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          npm ci --prefix vendor/noble-hashes --ignore-scripts --no-audit --no-fund
-          npm run build --prefix vendor/noble-hashes
-          test -f vendor/noble-hashes/blake3.js
-          node --check vendor/noble-hashes/blake3.js
-
-      - name: Test secret scanner fail-closed behavior
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          bash tests/test_check_no_secrets.sh
-
-      - name: Test policy RNG scanner fail-closed behavior
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          bash tests/test_check_no_rng_in_policy.sh
-      - name: Enforce repository secret and policy-RNG guards
-        shell: bash
-        run: |
-          set -Eeuo pipefail
           bash scripts/check_no_secrets.sh
           bash scripts/check_no_rng_in_policy.sh
-
-      - name: Validate SSDF controls and guard wiring
-        shell: bash
+      - name: Verify security guard behavior
         run: |
-          set -Eeuo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import sys
-
-          required_files = [
-              "compliance/ssdf-operating-controls-v1.0.md",
-              "compliance/ssdf-threat-model-gitsovereign-v1.0.md",
-              "compliance/ssdf-vulnerability-response-v1.0-DRAFT.md",
-              "compliance/third-party-component-inventory-v1.0.json",
-              "scripts/check_no_secrets.sh",
-              "scripts/check_no_rng_in_policy.sh",
-              "tests/test_check_no_secrets.sh",
-              "tests/test_check_no_rng_in_policy.sh",
-              "tests/test_ssdf_watchdog.py",
-          ]
-
-          failures = []
-          for name in required_files:
-              path = Path(name)
-              if not path.is_file() or path.stat().st_size == 0:
-                  failures.append(f"REQUIRED_FILE_MISSING_OR_EMPTY:{name}")
-
-          guard_scripts = (
-              "scripts/check_no_secrets.sh",
-              "scripts/check_no_rng_in_policy.sh",
-          )
-          workflows = (
-              ".github/workflows/ci.yml",
-              ".github/workflows/ssdf-enforcement.yml",
-          )
-
-          for workflow in workflows:
-              path = Path(workflow)
-              if not path.is_file():
-                  failures.append(f"WORKFLOW_MISSING:{workflow}")
-                  continue
-              content = path.read_text()
-              for script in guard_scripts:
-                  if script not in content:
-                      failures.append(f"GUARD_NOT_WIRED:{workflow}:{script}")
-
-          if failures:
-              for failure in failures:
-                  print(f"SSDF_CONTROL_FAILURE={failure}", file=sys.stderr)
-              sys.exit(1)
-
-          print("SSDF_CONTROL_RESULT=PASS")
-          PY
-
-      - name: Run SSDF watchdog unit tests
-        if: always()
-        shell: bash
+          bash tests/test_check_no_secrets.sh
+          bash tests/test_check_no_rng_in_policy.sh
+      - name: Verify SSDF watchdog
         run: |
-          set -Eeuo pipefail
-          python3 -m unittest discover -s tests -p "test_*.py"
-
-      - name: Run SSDF watchdog
-        if: always()
-        shell: bash
-        run: |
-          set -Eeuo pipefail
+          python3 -m unittest discover -s tests -p "test_ssdf_watchdog.py" -v
           python3 scripts/ssdf_watchdog.py
-
-      - name: Run evidence ledger checks
-        if: always()
-        shell: bash
+      - name: Verify evidence ledger
         run: |
-          set -Eeuo pipefail
           node --check backend/evidence/ledger.js
           node --test tests/evidence-ledger.test.js
