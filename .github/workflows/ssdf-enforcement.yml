@@ -35,6 +35,8 @@ jobs:
         run: |
           bash tests/test_check_no_secrets.sh
           bash tests/test_check_no_rng_in_policy.sh
+      - name: Install BLAKE3 runtime dependency
+        run: python3 -m pip install --disable-pip-version-check "blake3>=1.0"
       - name: Verify SSDF watchdog
         run: |
           python3 -m unittest discover -s tests -p "test_ssdf_watchdog.py" -v

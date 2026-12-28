@@ -1,6 +1,10 @@
+import hashlib
 import importlib.util
+import json
 import tempfile
 import unittest
+
+from blake3 import blake3
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ssdf_watchdog.py"
@@ -114,6 +118,46 @@ class WorkflowBypassTests(unittest.TestCase):
         self.assertEqual(
             [],
             WATCHDOG.workflow_bypass_findings("if: always()\\nrun: docker compose down"),
+        )
+
+
+class HashBoundaryTests(unittest.TestCase):
+    def test_sha256_is_limited_to_exact_yaml_yml_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workflow = Path(directory) / "ci.yml"
+            payload = b"on: push\\n"
+            workflow.write_bytes(payload)
+            self.assertEqual(
+                WATCHDOG._sha256_yaml_file_digest(workflow),
+                hashlib.sha256(payload).hexdigest(),
+            )
+            non_yaml = Path(directory) / "README.md"
+            non_yaml.write_bytes(payload)
+            with self.assertRaises(ValueError):
+                WATCHDOG._sha256_yaml_file_digest(non_yaml)
+
+    def test_non_yaml_evidence_uses_blake3(self):
+        with tempfile.TemporaryDirectory() as directory:
+            evidence = Path(directory) / "evidence.json"
+            payload = b'{"evidence":"value"}'
+            evidence.write_bytes(payload)
+            self.assertEqual(
+                WATCHDOG._blake3_file_digest(evidence),
+                blake3(payload).hexdigest(),
+            )
+
+    def test_watchdog_event_hash_uses_versioned_blake3_profile(self):
+        event = {
+            "schema": "scar-compatible-event/v1",
+            "hash_algorithm": "BLAKE3",
+            "hash_profile": "GITSOVEREIGN-SSDF-WATCHDOG-BLAKE3-256-V1",
+        }
+        canonical = json.dumps(
+            event, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        self.assertEqual(
+            WATCHDOG._canonical_event_hash(event),
+            "blake3:" + blake3(canonical).hexdigest(),
         )
 
 

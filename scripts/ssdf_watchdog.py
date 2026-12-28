@@ -17,10 +17,27 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from blake3 import blake3
+
 ROOT = Path(__file__).resolve().parents[1]
 POLICY_PATH = ROOT / ".github" / "ssdf-policy.json"
 TASK_START_RE = re.compile(r"^\s*- task:\s*([A-Z]{2}\.\d+\.\d+)\s*$", re.MULTILINE)
 ALLOWED_STATUSES = {"PASS", "FAIL", "BLOCKED", "NOT_RUN", "STALE", "UNPROVEN"}
+
+
+def _sha256_yaml_file_digest(path: Path) -> str:
+    if path.suffix.lower() not in {".yml", ".yaml"}:
+        raise ValueError("SHA-256 file checks are restricted to YAML/YML files")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _blake3_file_digest(path: Path) -> str:
+    return blake3(path.read_bytes()).hexdigest()
+
+
+def _canonical_event_hash(event: dict) -> str:
+    canonical = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return "blake3:" + blake3(canonical.encode("utf-8")).hexdigest()
 
 
 
@@ -183,11 +200,14 @@ def main() -> int:
         if not isinstance(relative, str) or not relative.startswith(".github/workflows/") or ".." in Path(relative).parts:
             failures.append(f"REQUIRED_WORKFLOW_PATH_UNSAFE:{relative}")
             continue
+        if Path(relative).suffix.lower() not in {".yml", ".yaml"}:
+            failures.append(f"WORKFLOW_HASH_SCOPE_VIOLATION:{relative}")
+            continue
         path = ROOT / relative
         if not path.is_file():
             failures.append("REQUIRED_WORKFLOW_MISSING:" + relative)
             continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = _sha256_yaml_file_digest(path)
         workflow_hashes[relative] = digest
         checks.append({"check": "required_workflow_sha256", "status": "PASS", "path": relative, "sha256": digest})
 
@@ -218,7 +238,7 @@ def main() -> int:
         if not path.is_file():
             failures.append(label.upper() + "_FILE_MISSING")
         else:
-            checks.append({"check": label + "_present_sha256", "status": "PASS", "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+            checks.append({"check": label + "_present_blake3", "status": "PASS", "blake3": _blake3_file_digest(path)})
 
     tasks: list[dict] = []
     if checklist_path.is_file():
@@ -262,8 +282,9 @@ def main() -> int:
         "checks": checks,
         "failures": failures,
     }
-    canonical = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    event["event_hash"] = "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    event["hash_algorithm"] = "BLAKE3"
+    event["hash_profile"] = "GITSOVEREIGN-SSDF-WATCHDOG-BLAKE3-256-V1"
+    event["event_hash"] = _canonical_event_hash(event)
     print("SSDF_POLICY_VERSION=" + str(version))
     print("SSDF_WATCHDOG_RESULT=" + result)
     print(json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
